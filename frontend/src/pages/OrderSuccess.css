@@ -1,0 +1,16 @@
+.success-card {
+  max-width: 480px;
+  margin: 3rem auto;
+  text-align: center;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3rem 2rem;
+  box-shadow: var(--shadow);
+}
+.success-icon { font-size: 4rem; margin-bottom: 1rem; }
+.success-card h1 { font-size: 2rem; font-weight: 800; margin-bottom: .75rem; }
+.success-card p { color: var(--text-muted); margin-bottom: .5rem; }
+.success-card strong { color: var(--brand); }
+.success-sub { font-size: .9rem; margin-bottom: 2rem; }
+.success-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }

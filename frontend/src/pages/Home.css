@@ -1,0 +1,94 @@
+.home { overflow: hidden; }
+
+/* Hero */
+.hero {
+  position: relative;
+  min-height: 480px;
+  display: flex;
+  align-items: center;
+  background: url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1400&auto=format&q=80') center/cover no-repeat;
+}
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(0,0,0,.7) 0%, rgba(0,0,0,.4) 100%);
+}
+.hero-content {
+  position: relative;
+  z-index: 1;
+  padding: 4rem 1.25rem;
+}
+.hero-text h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.1;
+  margin-bottom: 1rem;
+}
+.hero-text h1 span { color: #fb923c; }
+.hero-text p { color: rgba(255,255,255,.85); font-size: 1.1rem; margin-bottom: 2rem; max-width: 500px; }
+
+.hero-search {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  background: #fff;
+  border-radius: 12px;
+  padding: .6rem .6rem .6rem 1rem;
+  max-width: 560px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.25);
+}
+.hero-search svg { color: var(--text-muted); flex-shrink: 0; }
+.hero-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 1rem;
+  background: transparent;
+}
+
+/* Categories */
+.categories-section { padding: 2rem 0; }
+.categories-grid {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: .5rem;
+  scrollbar-width: none;
+}
+.categories-grid::-webkit-scrollbar { display: none; }
+
+.category-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .4rem;
+  padding: 1rem 1.25rem;
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  min-width: 80px;
+  text-align: center;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--text);
+  transition: all .15s;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.category-chip:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-light); }
+.cat-icon { font-size: 1.75rem; }
+
+/* Sections */
+.home-section { padding: 2.5rem 0; }
+.home-section-alt { background: var(--bg-subtle); }
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+.section-header h2 { font-size: 1.5rem; font-weight: 800; }
+.see-all { font-size: .9rem; font-weight: 600; color: var(--brand); }
+.see-all:hover { text-decoration: underline; }

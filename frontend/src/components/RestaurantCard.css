@@ -1,0 +1,66 @@
+.restaurant-card {
+  display: block;
+  background: var(--bg);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--border);
+  transition: transform .15s, box-shadow .15s;
+  color: var(--text);
+}
+.restaurant-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.restaurant-card-img {
+  position: relative;
+  height: 180px;
+  overflow: hidden;
+}
+.restaurant-card-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .3s;
+}
+.restaurant-card:hover .restaurant-card-img img { transform: scale(1.04); }
+
+.cuisine-badge {
+  position: absolute;
+  top: .75rem;
+  left: .75rem;
+  background: rgba(0,0,0,.6);
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 600;
+  padding: .2rem .6rem;
+  border-radius: 999px;
+  backdrop-filter: blur(4px);
+}
+
+.restaurant-card-body {
+  padding: 1rem 1.25rem;
+}
+.restaurant-card-body h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: .35rem;
+}
+.restaurant-card-body p {
+  font-size: .85rem;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: .75rem;
+}
+.restaurant-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: .8rem;
+  color: var(--text-muted);
+}
+.rating { font-weight: 600; color: var(--text); }
