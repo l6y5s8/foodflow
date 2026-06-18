@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "appName": {
+      "value": "mapleandcrumb"
+    },
+    "sqlAdminLogin": {
+      "value": "REPLACE_WITH_ADMIN_USERNAME"
+    },
+    "sqlAdminPassword": {
+      "value": "REPLACE_WITH_STRONG_PASSWORD"
+    },
+    "appServicePlanSku": {
+      "value": "B1"
+    }
+  }
+}

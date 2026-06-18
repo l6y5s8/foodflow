@@ -1,81 +1,110 @@
-import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import api from '../api';
-import MenuItemCard from '../components/MenuItemCard';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { getMenuItems } from "../api/client.js";
+import MenuItemCard from "../components/MenuItemCard.jsx";
 
-const CATEGORIES = ['', 'Starters', 'Main Course', 'Desserts', 'Drinks'];
+const CATEGORIES = [
+  { key: "all", label: "All" },
+  { key: "bread", label: "Breads" },
+  { key: "pastry", label: "Pastries" },
+];
 
 export default function Menu() {
-  const [sp, setSp] = useSearchParams();
-  const [data, setData] = useState({ items: [], total: 0, totalPages: 1 });
-  const [loading, setLoading] = useState(true);
-  const search = sp.get('search') || '';
-  const category = sp.get('category') || '';
-  const page = parseInt(sp.get('page') || '1');
+  const [items, setItems] = useState([]);
+  const [status, setStatus] = useState("loading"); // loading | success | error
+  const [activeCategory, setActiveCategory] = useState("all");
 
   useEffect(() => {
-    setLoading(true);
-    api.get(`/menu?search=${search}&category=${category}&page=${page}`)
-      .then(r => setData(r.data))
-      .finally(() => setLoading(false));
-  }, [search, category, page]);
+    let isMounted = true;
+    setStatus("loading");
 
-  function setParam(key, val) {
-    const next = new URLSearchParams(sp);
-    if (val) next.set(key, val); else next.delete(key);
-    if (key !== 'page') next.delete('page');
-    setSp(next);
-  }
+    getMenuItems(activeCategory === "all" ? undefined : activeCategory)
+      .then((data) => {
+        if (isMounted) {
+          setItems(data);
+          setStatus("success");
+        }
+      })
+      .catch(() => {
+        if (isMounted) setStatus("error");
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [activeCategory]);
 
   return (
-    <div className="page">
-      <div className="container">
-        <div className="page-header">
-          <h1>Full Menu</h1>
-          <p style={{ color: 'var(--text-muted)' }}>{data.total} items available</p>
+    <>
+      <div className="page-banner">
+        <div className="wrap">
+          <h1>Our Menu</h1>
+          <div className="crumb"><Link to="/">Home</Link> / Menu</div>
         </div>
-
-        <div className="filter-row">
-          <div className="search-bar">
-            <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
-            </svg>
-            <input
-              placeholder="Search dishes..."
-              value={search}
-              onChange={e => setParam('search', e.target.value)}
-            />
-          </div>
-          <select className="filter-select" value={category} onChange={e => setParam('category', e.target.value)}>
-            <option value="">All categories</option>
-            {CATEGORIES.filter(Boolean).map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </div>
-
-        {loading ? (
-          <div className="empty-state"><p>Loading...</p></div>
-        ) : data.items.length === 0 ? (
-          <div className="empty-state">
-            <h3>No items found</h3>
-            <p>Try a different search or category</p>
-          </div>
-        ) : (
-          <>
-            <div className="grid-3">
-              {data.items.map(item => <MenuItemCard key={item.id} item={item} />)}
-            </div>
-            {data.totalPages > 1 && (
-              <div className="pagination">
-                <button disabled={page <= 1} onClick={() => setParam('page', page - 1)}>‹ Prev</button>
-                {Array.from({ length: data.totalPages }, (_, i) => i + 1).map(p => (
-                  <button key={p} className={p === page ? 'active' : ''} onClick={() => setParam('page', p)}>{p}</button>
-                ))}
-                <button disabled={page >= data.totalPages} onClick={() => setParam('page', page + 1)}>Next ›</button>
-              </div>
-            )}
-          </>
-        )}
       </div>
-    </div>
+
+      <section>
+        <div className="wrap">
+          <div className="section-head">
+            <span className="section-eyebrow">Fresh daily</span>
+            <h2>What's in the case</h2>
+            <p>Pulled live from the kitchen's menu list — give it a moment to load.</p>
+          </div>
+
+          <div className="category-filter">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat.key}
+                className={activeCategory === cat.key ? "active" : undefined}
+                onClick={() => setActiveCategory(cat.key)}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+
+          {status === "loading" && <p className="state-message">Loading menu&hellip;</p>}
+
+          {status === "error" && (
+            <p className="state-message error">
+              Couldn't load the menu right now. Please try again shortly.
+            </p>
+          )}
+
+          {status === "success" && items.length === 0 && (
+            <p className="state-message">Nothing in this category yet — check back soon.</p>
+          )}
+
+          {status === "success" && items.length > 0 && (
+            <div className="grid-3">
+              {items.map((item) => (
+                <MenuItemCard key={item.Id} item={{
+                  name: item.Name,
+                  description: item.Description,
+                  price: item.Price,
+                  imageUrl: item.ImageUrl,
+                }} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section style={{ paddingTop: 0 }}>
+        <div className="wrap">
+          <div className="section-head">
+            <span className="section-eyebrow">Custom orders</span>
+            <h2>Baking for an event?</h2>
+            <p>
+              We take custom orders for bread baskets, cakes, and pastry boxes with a few days'
+              notice. Reach out and tell us what you're celebrating.
+            </p>
+          </div>
+          <div style={{ textAlign: "center" }}>
+            <Link to="/contact" className="btn btn-primary">Request a custom order</Link>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }

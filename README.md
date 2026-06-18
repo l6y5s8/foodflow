@@ -1,209 +1,87 @@
-# 🍊 FoodFlow
+# Southern Spice
 
-A full-stack food delivery e-commerce app built with React 18, Node.js/Express, Azure SQL Database, and Azure Blob Storage. Deployed via Azure App Service (backend) and Azure Static Web Apps (frontend) with GitHub Actions CI/CD.
+A small restaurant pickup-ordering demo built with React, Node.js, Express, and Azure SQL.
 
----
+## What It Does
 
-## Tech Stack
+- Shows a Southern Spice menu from Azure SQL.
+- Lets a customer add items to a cart.
+- Collects name, phone, pickup time, and notes.
+- Saves each order and its order items into Azure SQL.
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | React 18 + Vite, React Router DOM, Axios, plain CSS |
-| Backend | Node.js + Express, JWT auth, bcryptjs, multer |
-| Database | Azure SQL Database (mssql) |
-| File Storage | Azure Blob Storage |
-| Deployment | Azure App Service + Azure Static Web Apps |
-| CI/CD | GitHub Actions |
+## Project Layout
 
----
-
-## Project Structure
-
-```
-foodflow/
-├── backend/
-│   ├── config/          # DB + Blob Storage clients
-│   ├── controllers/     # Route handlers
-│   ├── middleware/      # JWT auth + admin guard
-│   ├── routes/          # Express routers
-│   ├── scripts/         # migrate.js + seed.js
-│   └── server.js
-├── frontend/
-│   ├── public/          # staticwebapp.config.json
-│   └── src/
-│       ├── components/  # Navbar, Footer, cards
-│       ├── contexts/    # AuthContext, CartContext
-│       ├── pages/       # All 11 pages
-│       └── styles/      # global.css
-└── .github/workflows/   # CI/CD pipelines
+```text
+frontend/   React + Vite app
+backend/    Express API connected to Azure SQL
+infra/      Azure infrastructure files from the earlier setup
 ```
 
----
+## Local Setup
 
-## Local Development
-
-### Prerequisites
-- Node.js 20+
-- An Azure SQL Database instance
-- (Optional) Azure Storage Account for image uploads
-
-### Backend
+Start the backend:
 
 ```bash
-cd backend
-cp .env.example .env
-# Fill in your DB credentials and secrets in .env
-npm install
-npm run db:migrate   # Create tables
-npm run db:seed      # Seed 5 restaurants + 25 menu items
-npm run dev          # Starts on http://localhost:5000
+cd /Users/rakeshjaddu/Downloads/foodflow/backend
+npm start
 ```
 
-### Frontend
+Backend URL:
+
+```text
+http://localhost:4000/api/health
+```
+
+Start the frontend:
 
 ```bash
-cd frontend
-cp .env.example .env
-# Set VITE_API_URL=http://localhost:5000/api
-npm install
-npm run dev          # Starts on http://localhost:5173
+cd /Users/rakeshjaddu/Downloads/foodflow/frontend
+npm run dev
 ```
 
----
+Frontend URL:
 
-## Azure Deployment
+```text
+http://127.0.0.1:5173/
+```
 
-### 1. Create Azure resources
+## Database
+
+The backend uses Azure SQL. Local secrets live in:
+
+```text
+backend/.env
+```
+
+Do not commit `.env`.
+
+Seed the database:
 
 ```bash
-# Resource group
-az group create --name foodflow-rg --location eastus
-
-# Azure SQL Server + Database
-az sql server create --name foodflow-db-server --resource-group foodflow-rg \
-  --location eastus --admin-user <user> --admin-password <password>
-az sql db create --name foodflow --server foodflow-db-server \
-  --resource-group foodflow-rg --tier Basic
-
-# Allow Azure services + your IP
-az sql server firewall-rule create --resource-group foodflow-rg \
-  --server foodflow-db-server --name AllowAzureServices \
-  --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0
-
-# Storage Account + Blob container
-az storage account create --name foodflowstorage --resource-group foodflow-rg \
-  --location eastus --sku Standard_LRS
-az storage container create --name food-images \
-  --account-name foodflowstorage --public-access blob
-
-# App Service (backend)
-az appservice plan create --name foodflow-plan --resource-group foodflow-rg \
-  --sku F1 --is-linux
-az webapp create --name foodflow-backend --resource-group foodflow-rg \
-  --plan foodflow-plan --runtime "NODE:20-lts"
+cd /Users/rakeshjaddu/Downloads/foodflow/backend
+npm run seed
 ```
 
-### 2. Configure App Service environment variables
+Tables used by this app:
 
-In Azure Portal → App Service → Configuration → Application settings, add all variables from `backend/.env.example`.
+- `SouthernMenuItems`
+- `SouthernOrders`
+- `SouthernOrderItems`
 
-### 3. Create Azure Static Web App (frontend)
+## API
 
-In Azure Portal → Static Web Apps → Create, link to your GitHub repo and set:
-- App location: `frontend`
-- Output location: `dist`
-
-### 4. Add GitHub Secrets
-
-| Secret | Value |
-|--------|-------|
-| `AZURE_PUBLISH_PROFILE` | Download from App Service → Get publish profile |
-| `AZURE_STATIC_WEB_APPS_API_TOKEN` | From Static Web App → Manage deployment token |
-| `VITE_API_URL` | `https://foodflow-backend.azurewebsites.net/api` |
-
-### 5. Run migrations and seed
-
-```bash
-cd backend
-# Set your production .env values
-npm run db:migrate
-npm run db:seed
-```
-
-### 6. Push to main
-
-```bash
-git add .
-git commit -m "Initial FoodFlow deployment"
-git push origin main
-```
-
-Both GitHub Actions workflows will trigger automatically.
-
----
-
-## API Reference
-
-### Auth (`/api/auth`)
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| POST | `/register` | — | Register new user |
-| POST | `/login` | — | Login, returns JWT |
-| GET | `/me` | ✓ | Get current user |
-
-### Restaurants (`/api/restaurants`)
 | Method | Path | Description |
-|--------|------|-------------|
-| GET | `/` | List with `?search=&cuisine=&page=` |
-| GET | `/:id` | Single restaurant |
-| GET | `/:id/menu` | Menu items for restaurant |
+| --- | --- | --- |
+| `GET` | `/api/health` | Backend health check |
+| `GET` | `/api/menu` | Load menu items |
+| `POST` | `/api/orders` | Save a pickup order |
+| `GET` | `/api/orders` | List recent orders |
 
-### Menu (`/api/menu`)
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| GET | `/` | — | List with `?search=&category=&page=` |
-| GET | `/:id` | — | Single item |
-| POST | `/` | Admin | Create item |
-| PUT | `/:id` | Admin | Update item |
+## Deployment Notes
 
-### Cart (`/api/cart`) — all require auth
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/` | Get cart |
-| POST | `/` | Add item `{ menu_item_id, quantity }` |
-| PUT | `/:itemId` | Update quantity |
-| DELETE | `/:itemId` | Remove item |
-| DELETE | `/` | Clear cart |
+For Azure deployment, set these values in Azure/GitHub secrets:
 
-### Orders (`/api/orders`) — all require auth
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/` | Place order from cart |
-| GET | `/` | Order history |
-| GET | `/:id` | Order detail with items |
+- `VITE_API_URL` for the frontend, for example `https://your-backend.azurewebsites.net/api`
+- Backend app settings: `DB_SERVER`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `FRONTEND_URL`, `PORT`
 
-### Upload (`/api/upload`) — admin only
-| Method | Path | Description |
-|--------|------|-------------|
-| POST | `/image` | Upload image to Blob Storage |
-
----
-
-## Features
-
-- JWT authentication with protected routes
-- Cart persisted in database (not localStorage)
-- Stock validation on add-to-cart and checkout
-- Order placement decrements stock and clears cart
-- Search + filter on all listing pages
-- Pagination (12 items per page)
-- Responsive design for mobile and desktop
-- Azure Blob Storage for food images
-- Order status tracker (pending → preparing → out for delivery → delivered)
-- Admin-only routes for content management
-
----
-
-## Seed Data
-
-5 restaurants across cuisines (Italian, Indian, Chinese, Mexican, American), each with 5 menu items across Starters, Main Course, Desserts, and Drinks categories. Prices range from $4.99 to $22.99.
+The local app is working when placing an order shows an order number and `/api/orders` lists it.
