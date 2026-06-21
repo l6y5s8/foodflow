@@ -1,5 +1,5 @@
 const express = require("express");
-const { sql, getPool } = require("../db/pool");
+const { getDb, getNextSequence } = require("../db/mongo");
 
 const router = express.Router();
 
@@ -27,36 +27,25 @@ router.post("/", async (req, res) => {
     return res.status(400).json({ error: "Order items are invalid." });
   }
 
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-
   try {
-    await transaction.begin();
+    const db = await getDb();
 
-    const menuIds = cleanedItems.map((item) => item.id);
+    const menuIds = [...new Set(cleanedItems.map((item) => item.id))];
     const itemLookup = new Map(cleanedItems.map((item) => [item.id, item.quantity]));
 
-    const menuRequest = new sql.Request(transaction);
-    menuIds.forEach((id, index) => {
-      menuRequest.input(`id${index}`, sql.Int, id);
-    });
+    const menuItems = await db
+      .collection("menuItems")
+      .find(
+        { id: { $in: menuIds }, isAvailable: true },
+        { projection: { _id: 0, id: 1, name: 1, price: 1 } }
+      )
+      .toArray();
 
-    const menuResult = await menuRequest.query(`
-      SELECT
-        Id AS id,
-        Name AS name,
-        CAST(Price AS FLOAT) AS price
-      FROM SouthernMenuItems
-      WHERE IsAvailable = 1
-        AND Id IN (${menuIds.map((_, index) => `@id${index}`).join(", ")})
-    `);
-
-    if (menuResult.recordset.length !== menuIds.length) {
-      await transaction.rollback();
+    if (menuItems.length !== menuIds.length) {
       return res.status(400).json({ error: "One or more menu items are not available." });
     }
 
-    const orderLines = menuResult.recordset.map((menuItem) => {
+    const orderLines = menuItems.map((menuItem) => {
       const quantity = itemLookup.get(menuItem.id);
       const unitPrice = roundMoney(menuItem.price);
       return {
@@ -70,57 +59,34 @@ router.post("/", async (req, res) => {
     const subtotal = roundMoney(orderLines.reduce((sum, item) => sum + item.lineTotal, 0));
     const tax = roundMoney(subtotal * 0.1);
     const total = roundMoney(subtotal + tax);
+    const createdAt = new Date();
+    const id = await getNextSequence("orders");
 
-    const orderRequest = new sql.Request(transaction);
-    const orderResult = await orderRequest
-      .input("CustomerName", sql.NVarChar(100), customerName)
-      .input("Phone", sql.NVarChar(30), phone)
-      .input("PickupTime", sql.NVarChar(30), pickupTime)
-      .input("Notes", sql.NVarChar(1000), notes || null)
-      .input("Subtotal", sql.Decimal(8, 2), subtotal)
-      .input("Tax", sql.Decimal(8, 2), tax)
-      .input("Total", sql.Decimal(8, 2), total)
-      .query(`
-        INSERT INTO SouthernOrders (CustomerName, Phone, PickupTime, Notes, Subtotal, Tax, Total)
-        OUTPUT INSERTED.Id AS id, INSERTED.CreatedAt AS createdAt
-        VALUES (@CustomerName, @Phone, @PickupTime, @Notes, @Subtotal, @Tax, @Total)
-      `);
-
-    const order = orderResult.recordset[0];
-
-    for (const item of orderLines) {
-      await new sql.Request(transaction)
-        .input("OrderId", sql.Int, order.id)
-        .input("MenuItemId", sql.Int, item.id)
-        .input("ItemName", sql.NVarChar(100), item.name)
-        .input("Quantity", sql.Int, item.quantity)
-        .input("UnitPrice", sql.Decimal(6, 2), item.unitPrice)
-        .input("LineTotal", sql.Decimal(8, 2), item.lineTotal)
-        .query(`
-          INSERT INTO SouthernOrderItems (OrderId, MenuItemId, ItemName, Quantity, UnitPrice, LineTotal)
-          VALUES (@OrderId, @MenuItemId, @ItemName, @Quantity, @UnitPrice, @LineTotal)
-        `);
-    }
-
-    await transaction.commit();
+    await db.collection("orders").insertOne({
+      id,
+      customerName,
+      phone,
+      pickupTime,
+      notes: notes || null,
+      subtotal,
+      tax,
+      total,
+      status: "received",
+      items: orderLines,
+      createdAt,
+    });
 
     res.status(201).json({
-      id: order.id,
+      id,
       customerName,
       pickupTime,
       subtotal,
       tax,
       total,
       items: orderLines,
-      createdAt: order.createdAt,
+      createdAt,
     });
   } catch (err) {
-    try {
-      await transaction.rollback();
-    } catch {
-      // Ignore rollback errors so the original error can be returned.
-    }
-
     console.error("POST /api/orders failed:", err.message);
     res.status(500).json({ error: "Could not place order." });
   }
@@ -128,21 +94,15 @@ router.post("/", async (req, res) => {
 
 router.get("/", async (req, res) => {
   try {
-    const pool = await getPool();
-    const result = await pool.request().query(`
-      SELECT TOP 25
-        Id AS id,
-        CustomerName AS customerName,
-        Phone AS phone,
-        PickupTime AS pickupTime,
-        Status AS status,
-        CAST(Total AS FLOAT) AS total,
-        CreatedAt AS createdAt
-      FROM SouthernOrders
-      ORDER BY CreatedAt DESC
-    `);
+    const db = await getDb();
+    const orders = await db
+      .collection("orders")
+      .find({}, { projection: { _id: 0, items: 0, notes: 0, subtotal: 0, tax: 0 } })
+      .sort({ createdAt: -1 })
+      .limit(25)
+      .toArray();
 
-    res.json(result.recordset);
+    res.json(orders);
   } catch (err) {
     console.error("GET /api/orders failed:", err.message);
     res.status(500).json({ error: "Could not load orders." });

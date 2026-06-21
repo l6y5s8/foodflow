@@ -1,7 +1,7 @@
 {
   "name": "southern-spice-api",
   "version": "1.0.0",
-  "description": "Express API for Southern Spice pickup orders with Azure SQL",
+  "description": "Express API for Southern Spice pickup orders with MongoDB",
   "main": "src/server.js",
   "type": "commonjs",
   "scripts": {
@@ -13,7 +13,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
-    "mssql": "^11.0.1"
+    "mongodb": "^6.17.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.4"

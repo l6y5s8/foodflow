@@ -1,5 +1,5 @@
 const express = require("express");
-const { sql, getPool } = require("../db/pool");
+const { getDb } = require("../db/mongo");
 
 const router = express.Router();
 
@@ -8,7 +8,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * POST /api/contact
  * Body: { name, email, message }
- * Saves a contact message to the ContactMessages table.
+ * Saves a contact message to MongoDB.
  */
 router.post("/", async (req, res) => {
   try {
@@ -27,16 +27,13 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ error: "Message must be under 2000 characters." });
     }
 
-    const pool = await getPool();
-    await pool
-      .request()
-      .input("Name", sql.NVarChar(100), name)
-      .input("Email", sql.NVarChar(255), email)
-      .input("Message", sql.NVarChar(2000), message)
-      .query(
-        `INSERT INTO ContactMessages (Name, Email, Message)
-         VALUES (@Name, @Email, @Message)`
-      );
+    const db = await getDb();
+    await db.collection("contactMessages").insertOne({
+      name,
+      email,
+      message,
+      createdAt: new Date(),
+    });
 
     res.status(201).json({ message: "Thanks — your message has been received." });
   } catch (err) {

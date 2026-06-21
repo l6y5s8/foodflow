@@ -1,11 +1,12 @@
-# Infrastructure — Maple & Crumb
+# Infrastructure — Southern Spice
 
-This folder provisions everything in Azure via Bicep:
+This folder provisions the Azure hosting resources:
 
-- Azure SQL Server + Database (`MenuItems`, `ContactMessages` tables created separately via `backend/src/db/schema.sql`)
 - Azure Storage Account with a public `menu-images` blob container
 - Azure App Service (Linux, Node 20) to host the Express API
 - Azure Static Web App to host the built React frontend
+
+MongoDB is expected to be hosted separately, for example in MongoDB Atlas. The API reads its connection settings from `MONGODB_URI` and `MONGODB_DB_NAME`.
 
 ## One-time setup
 
@@ -14,40 +15,48 @@ This folder provisions everything in Azure via Bicep:
    az login
    ```
 
-2. Create a resource group (if you don't have one):
+2. Create a resource group if you do not have one:
    ```bash
-   az group create --name maple-and-crumb-rg --location eastus
+   az group create --name southern-spice-rg --location eastus
    ```
 
-3. Edit `main.parameters.json` and set a real `sqlAdminLogin` and a strong `sqlAdminPassword`.
+3. Create a MongoDB Atlas cluster, database user, and network access rule. Copy the connection string.
 
-4. Deploy the resources:
+4. Edit `main.parameters.json` and set:
+   - `appName`
+   - `mongoConnectionString`
+   - `mongoDatabaseName`
+
+5. Deploy the Azure resources:
    ```bash
    az deployment group create \
-     --resource-group maple-and-crumb-rg \
+     --resource-group southern-spice-rg \
      --template-file main.bicep \
      --parameters @main.parameters.json
    ```
 
-5. Note the outputs (`apiAppUrl`, `staticWebAppDefaultHostname`, `sqlServerFqdn`, `storageAccountBlobEndpoint`) — you'll need these for the GitHub Actions secrets below.
+6. Note the outputs (`apiAppUrl`, `staticWebAppDefaultHostname`, `storageAccountBlobEndpoint`).
 
-6. Run the schema script against the new database (using Azure Data Studio, `sqlcmd`, or the Portal's Query Editor):
-   ```bash
-   sqlcmd -S <sqlServerFqdn> -d mapleandcrumbdb -U <sqlAdminLogin> -P <password> -i ../backend/src/db/schema.sql
-   ```
-
-7. Upload your food photos to the `menu-images` blob container (Portal → Storage Account → Containers → menu-images → Upload), then run the seed script locally (pointed at the Azure DB via your backend `.env`) to insert matching rows:
+7. Seed MongoDB from your local machine:
    ```bash
    cd ../backend
    npm run seed
    ```
 
-## GitHub Actions secrets to set
+## GitHub Actions secrets
 
-In your GitHub repo → Settings → Secrets and variables → Actions, add:
+In your GitHub repo -> Settings -> Secrets and variables -> Actions, add:
 
-- `AZURE_WEBAPP_PUBLISH_PROFILE` — download from the App Service (`apiAppName`) in the Azure Portal → "Get publish profile"
-- `AZURE_STATIC_WEB_APPS_API_TOKEN` — from the Static Web App resource → "Manage deployment token"
-- `VITE_API_BASE_URL` — the deployed API URL + `/api`, e.g. `https://mapleandcrumb-api.azurewebsites.net/api`
+- `AZURE_PUBLISH_PROFILE` - download from the App Service in the Azure Portal -> "Get publish profile"
+- `AZURE_STATIC_WEB_APPS_API_TOKEN` - from the Static Web App resource -> "Manage deployment token"
+- `VITE_API_URL` - the deployed API URL plus `/api`, for example `https://southernspice-api.azurewebsites.net/api`
 
-Once those are set, pushing to `main` will trigger both workflows in `.github/workflows/`.
+Also set these App Service configuration values if you do not deploy via Bicep:
+
+- `MONGODB_URI`
+- `MONGODB_DB_NAME`
+- `CORS_ORIGIN`
+- `PORT`
+- `WEBSITES_PORT`
+
+Once the secrets are set, pushing to `main` will trigger the backend and frontend workflows.

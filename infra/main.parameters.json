@@ -3,13 +3,13 @@
   "contentVersion": "1.0.0.0",
   "parameters": {
     "appName": {
-      "value": "mapleandcrumb"
+      "value": "southernspice"
     },
-    "sqlAdminLogin": {
-      "value": "REPLACE_WITH_ADMIN_USERNAME"
+    "mongoConnectionString": {
+      "value": "REPLACE_WITH_MONGODB_URI"
     },
-    "sqlAdminPassword": {
-      "value": "REPLACE_WITH_STRONG_PASSWORD"
+    "mongoDatabaseName": {
+      "value": "southern_spice"
     },
     "appServicePlanSku": {
       "value": "B1"

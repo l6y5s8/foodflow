@@ -1,5 +1,5 @@
 const express = require("express");
-const { sql, getPool } = require("../db/pool");
+const { getDb } = require("../db/mongo");
 
 const router = express.Router();
 
@@ -9,30 +9,19 @@ const router = express.Router();
  */
 router.get("/", async (req, res) => {
   try {
-    const pool = await getPool();
+    const db = await getDb();
     const { category } = req.query;
 
-    const request = pool.request();
-    let query = `
-      SELECT
-        Id AS id,
-        Name AS name,
-        Description AS description,
-        CAST(Price AS FLOAT) AS price,
-        Category AS category
-      FROM SouthernMenuItems
-      WHERE IsAvailable = 1
-    `;
+    const filter = { isAvailable: true };
+    if (category) filter.category = category;
 
-    if (category) {
-      request.input("Category", sql.NVarChar(50), category);
-      query += " AND Category = @Category";
-    }
+    const items = await db
+      .collection("menuItems")
+      .find(filter, { projection: { _id: 0 } })
+      .sort({ category: 1, name: 1 })
+      .toArray();
 
-    query += " ORDER BY Category, Name";
-
-    const result = await request.query(query);
-    res.json(result.recordset);
+    res.json(items);
   } catch (err) {
     console.error("GET /api/menu failed:", err.message);
     res.status(500).json({ error: "Could not load menu items." });
@@ -50,26 +39,16 @@ router.get("/:id", async (req, res) => {
       return res.status(400).json({ error: "Invalid menu item id." });
     }
 
-    const pool = await getPool();
-    const result = await pool
-      .request()
-      .input("Id", sql.Int, id)
-      .query(
-        `SELECT
-          Id AS id,
-          Name AS name,
-          Description AS description,
-          CAST(Price AS FLOAT) AS price,
-          Category AS category
-        FROM SouthernMenuItems
-        WHERE Id = @Id AND IsAvailable = 1`
-      );
+    const db = await getDb();
+    const item = await db
+      .collection("menuItems")
+      .findOne({ id, isAvailable: true }, { projection: { _id: 0 } });
 
-    if (result.recordset.length === 0) {
+    if (!item) {
       return res.status(404).json({ error: "Menu item not found." });
     }
 
-    res.json(result.recordset[0]);
+    res.json(item);
   } catch (err) {
     console.error("GET /api/menu/:id failed:", err.message);
     res.status(500).json({ error: "Could not load menu item." });

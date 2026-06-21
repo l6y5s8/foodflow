@@ -1,66 +1,30 @@
-// main.bicep — provisions the Azure resources for Maple & Crumb.
+// main.bicep — provisions the Azure resources for Southern Spice.
 // Deploy with:
 //   az deployment group create --resource-group <rg-name> --template-file main.bicep --parameters @main.parameters.json
 
 @description('Short, unique name used as a prefix for all resources (lowercase letters/numbers only).')
 @minLength(3)
 @maxLength(16)
-param appName string = 'mapleandcrumb'
+param appName string = 'southernspice'
 
 @description('Azure region for all resources.')
 param location string = resourceGroup().location
 
-@description('Admin username for the Azure SQL logical server.')
-param sqlAdminLogin string
-
-@description('Admin password for the Azure SQL logical server.')
+@description('MongoDB connection string, for example a MongoDB Atlas mongodb+srv URI.')
 @secure()
-param sqlAdminPassword string
+param mongoConnectionString string
+
+@description('MongoDB database name used by the API.')
+param mongoDatabaseName string = 'southern_spice'
 
 @description('SKU for the App Service Plan hosting the API. F1 is free tier, B1 is basic/paid.')
 param appServicePlanSku string = 'B1'
 
-var sqlServerName = '${appName}-sqlsrv'
-var sqlDbName = '${appName}db'
 var storageAccountName = toLower(replace('${appName}storage', '-', ''))
 var appServicePlanName = '${appName}-plan'
 var apiAppName = '${appName}-api'
 var staticWebAppName = '${appName}-web'
 var blobContainerName = 'menu-images'
-
-// ---------- Azure SQL Server + Database ----------
-resource sqlServer 'Microsoft.Sql/servers@2023-08-01-preview' = {
-  name: sqlServerName
-  location: location
-  properties: {
-    administratorLogin: sqlAdminLogin
-    administratorLoginPassword: sqlAdminPassword
-    version: '12.0'
-  }
-}
-
-resource sqlDb 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
-  parent: sqlServer
-  name: sqlDbName
-  location: location
-  sku: {
-    name: 'Basic'
-    tier: 'Basic'
-  }
-  properties: {
-    maxSizeBytes: 2147483648 // 2 GB, fine for a small demo
-  }
-}
-
-// Allow Azure services (like the App Service backend) to reach the SQL server.
-resource sqlFirewallAllowAzure 'Microsoft.Sql/servers/firewallRules@2023-08-01-preview' = {
-  parent: sqlServer
-  name: 'AllowAllAzureServices'
-  properties: {
-    startIpAddress: '0.0.0.0'
-    endIpAddress: '0.0.0.0'
-  }
-}
 
 // ---------- Azure Storage (Blob container for menu images) ----------
 resource storageAccount 'Microsoft.Storage/storageAccounts@2023-01-01' = {
@@ -111,11 +75,8 @@ resource apiApp 'Microsoft.Web/sites@2023-12-01' = {
     siteConfig: {
       linuxFxVersion: 'NODE|20-lts'
       appSettings: [
-        { name: 'DB_SERVER', value: '${sqlServerName}.database.windows.net' }
-        { name: 'DB_NAME', value: sqlDbName }
-        { name: 'DB_USER', value: sqlAdminLogin }
-        { name: 'DB_PASSWORD', value: sqlAdminPassword }
-        { name: 'DB_PORT', value: '1433' }
+        { name: 'MONGODB_URI', value: mongoConnectionString }
+        { name: 'MONGODB_DB_NAME', value: mongoDatabaseName }
         { name: 'BLOB_BASE_URL', value: 'https://${storageAccountName}.blob.core.windows.net/${blobContainerName}' }
         { name: 'CORS_ORIGIN', value: 'https://${staticWebAppName}.azurestaticapps.net' }
         { name: 'PORT', value: '8080' }
@@ -138,7 +99,6 @@ resource staticWebApp 'Microsoft.Web/staticSites@2023-12-01' = {
 }
 
 // ---------- Outputs ----------
-output sqlServerFqdn string = '${sqlServerName}.database.windows.net'
 output storageAccountBlobEndpoint string = storageAccount.properties.primaryEndpoints.blob
 output apiAppUrl string = 'https://${apiApp.properties.defaultHostName}'
 output staticWebAppDefaultHostname string = staticWebApp.properties.defaultHostname
